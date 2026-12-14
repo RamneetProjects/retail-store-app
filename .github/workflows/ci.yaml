@@ -2,7 +2,7 @@ name: CI pipeline
 
 on:
   push:
-    branches: [practice-branch]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
