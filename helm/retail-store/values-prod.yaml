@@ -1,0 +1,35 @@
+# Production overrides for Amazon EKS.
+# Deploy with:
+#   helm upgrade --install retail-store helm/retail-store -n retail-store --create-namespace -f helm/retail-store/values-prod.yaml
+
+imageRegistry: YOUR_DOCKERHUB_USERNAME
+
+cart:
+  replicas: 2
+  memoryRequest: 384Mi
+  memoryLimit: 768Mi
+
+catalog:
+  replicas: 2
+  memoryRequest: 128Mi
+  memoryLimit: 384Mi
+
+checkout:
+  replicas: 2
+  memoryRequest: 256Mi
+  memoryLimit: 512Mi
+
+orders:
+  replicas: 2
+  memoryRequest: 384Mi
+  memoryLimit: 768Mi
+
+ui:
+  replicas: 2
+  memoryRequest: 384Mi
+  memoryLimit: 768Mi
+
+ingress:
+  enabled: true
+  className: alb
+  host: ""

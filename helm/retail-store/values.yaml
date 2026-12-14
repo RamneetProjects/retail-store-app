@@ -1,0 +1,56 @@
+# Default values for local testing (e.g. kind).
+# Every service uses in-memory storage by default so no external databases are needed.
+
+imageRegistry: YOUR_DOCKERHUB_USERNAME
+imagePullPolicy: IfNotPresent
+
+cart:
+  replicas: 1
+  imageTag: latest
+  cpuRequest: 100m
+  memoryRequest: 256Mi
+  cpuLimit: 500m
+  memoryLimit: 512Mi
+  persistenceProvider: in-memory
+
+catalog:
+  replicas: 1
+  imageTag: latest
+  cpuRequest: 50m
+  memoryRequest: 64Mi
+  cpuLimit: 250m
+  memoryLimit: 256Mi
+  persistenceProvider: in-memory
+
+checkout:
+  replicas: 1
+  imageTag: latest
+  cpuRequest: 100m
+  memoryRequest: 128Mi
+  cpuLimit: 500m
+  memoryLimit: 384Mi
+  persistenceProvider: in-memory
+
+orders:
+  replicas: 1
+  imageTag: latest
+  cpuRequest: 100m
+  memoryRequest: 256Mi
+  cpuLimit: 500m
+  memoryLimit: 512Mi
+  persistenceProvider: in-memory
+  messagingProvider: in-memory
+
+ui:
+  replicas: 1
+  imageTag: latest
+  cpuRequest: 100m
+  memoryRequest: 256Mi
+  cpuLimit: 500m
+  memoryLimit: 512Mi
+  theme: default
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""

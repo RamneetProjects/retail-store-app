@@ -1,0 +1,6 @@
+apiVersion: v2
+name: retail-store
+description: Helm chart for the polyglot Retail Store microservices application (cart, catalog, checkout, orders, ui)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
