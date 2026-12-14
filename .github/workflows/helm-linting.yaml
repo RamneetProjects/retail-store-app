@@ -1,0 +1,90 @@
+name: helm-linting
+
+on:
+  workflow_call:
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  helm-lint:
+    name: Helm Lint & Config Scan
+    runs-on: self-hosted
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Check existing Helm binary
+        id: helm-check
+        run: |
+          if command -v helm >/dev/null 2>&1; then
+            echo "installed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "installed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Helm
+        if: steps.helm-check.outputs.installed != 'true'
+        uses: azure/setup-helm@v4.3.1
+
+      - name: Lint Helm chart (default & prod values)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          helm lint helm/retail-store --strict \
+            --set "imageRegistry=${DOCKERHUB_USERNAME}"
+          helm lint helm/retail-store -f helm/retail-store/values-prod.yaml --strict \
+            --set "imageRegistry=${DOCKERHUB_USERNAME}"
+
+      - name: Render Helm templates
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          mkdir -p helm-rendered
+          helm template retail-store helm/retail-store \
+            --set "imageRegistry=${DOCKERHUB_USERNAME}" > helm-rendered/default.yaml
+          helm template retail-store helm/retail-store \
+            -f helm/retail-store/values-prod.yaml \
+            --set "imageRegistry=${DOCKERHUB_USERNAME}" > helm-rendered/prod.yaml
+
+      - name: Check existing Trivy binary
+        id: trivy-check
+        run: |
+          if [ -x "$HOME/.local/bin/trivy-bin/trivy" ]; then
+            echo "$HOME/.local/bin/trivy-bin" >> "$GITHUB_PATH"
+            echo "installed=true" >> "$GITHUB_OUTPUT"
+          elif command -v trivy >/dev/null 2>&1; then
+            echo "installed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "installed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Trivy Kubernetes config scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'config'
+          scan-ref: 'helm-rendered'
+          format: 'table'
+          exit-code: '1'
+          severity: 'CRITICAL,HIGH'
+          cache: false
+          skip-setup-trivy: ${{ steps.trivy-check.outputs.installed == 'true' }}
+          cache-dir: '${{ runner.tool_cache }}/trivy-cache'
+          output: 'trivy-helm-result.txt'
+
+      - name: Upload Helm scan report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: helm-config-scan-report
+          path: trivy-helm-result.txt
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Clean up rendered manifests and report
+        if: always()
+        run: rm -rf helm-rendered trivy-helm-result.txt

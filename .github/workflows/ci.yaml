@@ -28,6 +28,7 @@ jobs:
       dep_catalog: ${{ steps.resolve.outputs.dep_catalog }}
       dep_checkout: ${{ steps.resolve.outputs.dep_checkout }}
       run_sonar: ${{ steps.resolve.outputs.run_sonar }}
+      run_helm_lint: ${{ steps.resolve.outputs.run_helm_lint }}
     steps:
       - name: Checkout
         if: github.event_name != 'workflow_dispatch'
@@ -63,6 +64,9 @@ jobs:
             sonar_config:
               - 'sonar-project.properties'
               - '.github/workflows/sonarqube-scan.yaml'
+            helm_config:
+              - 'helm/**'
+              - '.github/workflows/helm-linting.yaml'
 
       - name: Resolve job targets
         id: resolve
@@ -78,6 +82,7 @@ jobs:
           DEP_WORKFLOW: ${{ steps.filter.outputs.dep_workflow || 'false' }}
           DOCKER_CONFIG: ${{ steps.filter.outputs.docker_config || 'false' }}
           SONAR_CONFIG: ${{ steps.filter.outputs.sonar_config || 'false' }}
+          HELM_CONFIG: ${{ steps.filter.outputs.helm_config || 'false' }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             cat <<'EOF' >> "$GITHUB_OUTPUT"
@@ -92,6 +97,7 @@ jobs:
           dep_catalog=true
           dep_checkout=true
           run_sonar=true
+          run_helm_lint=true
           EOF
             exit 0
           fi
@@ -134,6 +140,11 @@ jobs:
             run_sonar=true
           fi
 
+          run_helm_lint=false
+          if [ "$HELM_CONFIG" = "true" ]; then
+            run_helm_lint=true
+          fi
+
           {
             echo "services=$services"
             echo "run_code_quality=$run_code_quality"
@@ -146,6 +157,7 @@ jobs:
             echo "dep_catalog=$dep_catalog"
             echo "dep_checkout=$dep_checkout"
             echo "run_sonar=$run_sonar"
+            echo "run_helm_lint=$run_helm_lint"
           } >> "$GITHUB_OUTPUT"
 
   secret-scanning:
@@ -178,8 +190,15 @@ jobs:
     uses: ./.github/workflows/sonarqube-scan.yaml
     secrets: inherit
 
+  helm-lint:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run_helm_lint == 'true'
+    uses: ./.github/workflows/helm-linting.yaml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+
   docker-build-and-push:
-    needs: [detect-changes, code-quality, secret-scanning, dependency-scan, sonar-scan]
+    needs: [detect-changes, code-quality, secret-scanning, dependency-scan, sonar-scan, helm-lint]
     if: |
       !cancelled() &&
       !contains(needs.*.result, 'failure') &&
