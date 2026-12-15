@@ -9,7 +9,7 @@ COPY src/ src/
 RUN --mount=type=cache,target=/root/.m2 \
     mvn --batch-mode --no-transfer-progress -T 1C -Daether.syncContext.named.factory=file-lock -Daether.syncContext.named.nameMapper=file-gav -DskipTests package
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 
 ARG APK_CACHE_BUST=1
 # Patch all Alpine OS packages and create a dedicated non-root user
