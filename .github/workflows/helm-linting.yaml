@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check existing Helm binary
         id: helm-check
@@ -29,7 +29,7 @@ jobs:
 
       - name: Set up Helm
         if: steps.helm-check.outputs.installed != 'true'
-        uses: azure/setup-helm@v4.3.1
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
 
       - name: Lint Helm chart (default & prod values)
         env:
@@ -64,7 +64,7 @@ jobs:
           fi
 
       - name: Run Trivy Kubernetes config scan
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'config'
           scan-ref: 'helm-rendered'
@@ -78,7 +78,7 @@ jobs:
 
       - name: Upload Helm scan report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: helm-config-scan-report
           path: trivy-helm-result.txt
