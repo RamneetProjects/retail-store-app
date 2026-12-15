@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 
 WORKDIR /workspace
 
@@ -12,7 +12,7 @@ RUN --mount=type=cache,target=/root/.yarn-cache,sharing=locked \
 COPY . .
 RUN yarn build
 
-FROM node:24-alpine AS prod-deps
+FROM node:26-alpine AS prod-deps
 
 WORKDIR /workspace
 
@@ -21,7 +21,7 @@ COPY package.json yarn.lock ./
 RUN --mount=type=cache,target=/root/.yarn-cache,sharing=locked \
     yarn install --frozen-lockfile --production --cache-folder /root/.yarn-cache
 
-FROM node:24-alpine
+FROM node:26-alpine
 
 ARG APK_CACHE_BUST=1
 # Patch OS packages, remove unneeded package managers (npm/yarn) to shrink CVE surface,
