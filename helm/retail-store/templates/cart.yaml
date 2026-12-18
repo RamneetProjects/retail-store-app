@@ -20,6 +20,10 @@ spec:
     metadata:
       labels:
         app: cart
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "8080"
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -71,10 +75,14 @@ apiVersion: v1
 kind: Service
 metadata:
   name: cart
+  labels:
+    app: cart
+    monitoring-type: spring-boot
 spec:
   type: ClusterIP
   selector:
     app: cart
   ports:
-    - port: 80
+    - name: http
+      port: 80
       targetPort: 8080

@@ -1,0 +1,32 @@
+# Root Application (App-of-Apps pattern)
+# Apply once after installing Argo CD and argocd/project.yaml:
+#   kubectl apply -f argocd/project.yaml
+#   kubectl apply -f argocd/root-app.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: retail-store-root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: retail-store
+  source:
+    repoURL: https://github.com/RamneetProjects/retail-store-app.git
+    targetRevision: main
+    path: argocd/applications
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

@@ -1,0 +1,88 @@
+name: gitops-update
+
+on:
+  workflow_call:
+    inputs:
+      services:
+        type: string
+        required: true
+      image_tag:
+        type: string
+        required: true
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  update-helm-values:
+    name: Update GitOps Image Tags
+    runs-on: self-hosted
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Update image tags in values-prod.yaml
+        env:
+          SERVICES_JSON: ${{ inputs.services }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          services = set(json.loads(os.environ["SERVICES_JSON"]))
+          image_tag = os.environ["IMAGE_TAG"]
+          registry = os.environ["DOCKERHUB_USERNAME"]
+
+          path = Path("helm/retail-store/values-prod.yaml")
+          lines = path.read_text().splitlines()
+
+          updated = []
+          current_service = None
+          for line in lines:
+              if line.startswith("imageRegistry:") and "YOUR_DOCKERHUB_USERNAME" in line and registry:
+                  updated.append(f"imageRegistry: {registry}")
+                  continue
+
+              top_match = re.match(r"^([a-zA-Z0-9_-]+):\s*$", line)
+              if top_match:
+                  current_service = top_match.group(1)
+                  updated.append(line)
+                  continue
+
+              if current_service in services and re.match(r"^\s+imageTag:\s*", line):
+                  indent = line[: len(line) - len(line.lstrip())]
+                  updated.append(f"{indent}imageTag: {image_tag}")
+                  continue
+
+              updated.append(line)
+
+          path.write_text("\n".join(updated) + "\n")
+          PY
+
+      - name: Commit and push updated Helm values
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          SERVICES_JSON: ${{ inputs.services }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet helm/retail-store/values-prod.yaml; then
+            echo "No changes to helm/retail-store/values-prod.yaml"
+            exit 0
+          fi
+
+          SHORT_SHA="${IMAGE_TAG:0:7}"
+          git add helm/retail-store/values-prod.yaml
+          git commit -m "chore(gitops): update image tags to ${SHORT_SHA} for ${SERVICES_JSON} [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

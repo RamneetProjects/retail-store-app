@@ -6,26 +6,31 @@ imageRegistry: YOUR_DOCKERHUB_USERNAME
 
 cart:
   replicas: 2
+  imageTag: latest
   memoryRequest: 384Mi
   memoryLimit: 768Mi
 
 catalog:
   replicas: 2
+  imageTag: latest
   memoryRequest: 128Mi
   memoryLimit: 384Mi
 
 checkout:
   replicas: 2
+  imageTag: latest
   memoryRequest: 256Mi
   memoryLimit: 512Mi
 
 orders:
   replicas: 2
+  imageTag: latest
   memoryRequest: 384Mi
   memoryLimit: 768Mi
 
 ui:
   replicas: 2
+  imageTag: latest
   memoryRequest: 384Mi
   memoryLimit: 768Mi
 
@@ -33,3 +38,17 @@ ingress:
   enabled: true
   className: alb
   host: ""
+
+monitoring:
+  serviceMonitor:
+    enabled: true
+    interval: 15s
+    scrapeTimeout: 10s
+    labels:
+      release: kube-prometheus-stack
+  prometheusRule:
+    enabled: true
+    labels:
+      release: kube-prometheus-stack
+  grafanaDashboard:
+    enabled: true

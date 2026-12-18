@@ -21,6 +21,10 @@ spec:
     metadata:
       labels:
         app: checkout
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "8080"
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -72,10 +76,14 @@ apiVersion: v1
 kind: Service
 metadata:
   name: checkout
+  labels:
+    app: checkout
+    monitoring-type: prometheus-default
 spec:
   type: ClusterIP
   selector:
     app: checkout
   ports:
-    - port: 80
+    - name: http
+      port: 80
       targetPort: 8080

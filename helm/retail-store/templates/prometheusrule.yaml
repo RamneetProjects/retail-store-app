@@ -1,0 +1,75 @@
+{{- if .Values.monitoring.prometheusRule.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: retail-store-alerts
+  labels:
+    app.kubernetes.io/part-of: retail-store
+    {{- with .Values.monitoring.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: retail-store.availability
+      rules:
+        - alert: RetailStoreServiceDown
+          expr: up{namespace="{{ .Release.Namespace }}"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Retail Store target {{ "{{ $labels.service }}" }} is down"
+            description: "Prometheus target {{ "{{ $labels.instance }}" }} for service {{ "{{ $labels.service }}" }} in namespace {{ "{{ $labels.namespace }}" }} has been unreachable for more than 2 minutes."
+
+        - alert: RetailStorePodCrashLooping
+          expr: rate(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[15m]) * 60 * 5 > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ "{{ $labels.pod }}" }} is crash looping"
+            description: "Container {{ "{{ $labels.container }}" }} in pod {{ "{{ $labels.pod }}" }} ({{ "{{ $labels.namespace }}" }}) has been restarting repeatedly over the last 15 minutes."
+
+    - name: retail-store.performance
+      rules:
+        - alert: RetailStoreHighErrorRate
+          expr: |
+            (
+              sum by (service) (rate(http_server_requests_seconds_count{namespace="{{ .Release.Namespace }}", status=~"5.."}[5m]))
+              /
+              clamp_min(sum by (service) (rate(http_server_requests_seconds_count{namespace="{{ .Release.Namespace }}"}[5m])), 0.001)
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "High 5xx error rate on {{ "{{ $labels.service }}" }}"
+            description: "Service {{ "{{ $labels.service }}" }} is returning more than 5% HTTP 5xx responses over the last 5 minutes."
+
+        - alert: RetailStoreHighLatency
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le, service) (rate(http_server_requests_seconds_bucket{namespace="{{ .Release.Namespace }}"}[5m]))
+            ) > 1.0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High p95 latency on {{ "{{ $labels.service }}" }}"
+            description: "Service {{ "{{ $labels.service }}" }} p95 request latency has exceeded 1 second for more than 5 minutes."
+
+        - alert: RetailStoreHighMemoryUsage
+          expr: |
+            (
+              sum by (pod, container) (container_memory_working_set_bytes{namespace="{{ .Release.Namespace }}", container!=""})
+              /
+              clamp_min(sum by (pod, container) (kube_pod_container_resource_limits{namespace="{{ .Release.Namespace }}", resource="memory"}), 1)
+            ) > 0.85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High memory usage in {{ "{{ $labels.pod }}" }}"
+            description: "Container {{ "{{ $labels.container }}" }} in pod {{ "{{ $labels.pod }}" }} is using more than 85% of its memory limit."
+{{- end }}

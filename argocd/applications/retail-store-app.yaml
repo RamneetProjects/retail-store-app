@@ -1,0 +1,38 @@
+# Retail Store Microservices Application
+# Deployed in sync-wave 1 after kube-prometheus-stack CRDs are registered.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: retail-store
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: retail-store
+  source:
+    repoURL: https://github.com/RamneetProjects/retail-store-app.git
+    targetRevision: main
+    path: helm/retail-store
+    helm:
+      releaseName: retail-store
+      valueFiles:
+        - values.yaml
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: retail-store
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

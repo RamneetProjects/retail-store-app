@@ -40,16 +40,18 @@ jobs:
           helm lint helm/retail-store -f helm/retail-store/values-prod.yaml --strict \
             --set "imageRegistry=${DOCKERHUB_USERNAME}"
 
-      - name: Render Helm templates
+      - name: Render Helm templates and collect GitOps manifests
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
-          mkdir -p helm-rendered
+          mkdir -p helm-rendered/argocd helm-rendered/monitoring
           helm template retail-store helm/retail-store \
             --set "imageRegistry=${DOCKERHUB_USERNAME}" > helm-rendered/default.yaml
           helm template retail-store helm/retail-store \
             -f helm/retail-store/values-prod.yaml \
             --set "imageRegistry=${DOCKERHUB_USERNAME}" > helm-rendered/prod.yaml
+          cp -r argocd/*.yaml argocd/applications/*.yaml helm-rendered/argocd/
+          cp -r monitoring/argocd-monitors/*.yaml helm-rendered/monitoring/
 
       - name: Check existing Trivy binary
         id: trivy-check
